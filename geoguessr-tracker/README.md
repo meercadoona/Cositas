@@ -1,4 +1,4 @@
-# GeoGuessr · Rub vs Zai
+# GeoGuessr · R vs Z
 
 Cada noche GitHub Actions descarga el desafío diario (clasificación de amigos), lo guarda en `docs/data.json`, y `docs/index.html` muestra la temporada, el historial y las estadísticas.
 
