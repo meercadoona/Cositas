@@ -69,7 +69,7 @@ def is_daily(d):
 
 def read_feed(s, path, since, nicks, label):
     """Devuelve {día: {"challenges": {tok: daily}, "games": {alias: [(gameToken, daily, challengeToken)]}}}."""
-    out = collections.defaultdict(lambda: {"challenges": {}, "games": collections.defaultdict(list), "points": {}})
+    out = collections.defaultdict(lambda: {"challenges": {}, "games": collections.defaultdict(list), "plays": collections.defaultdict(list)})
     pag, pages, shown = None, 0, False
     while pages < 400:
         params = {"count": 26}
@@ -96,8 +96,8 @@ def read_feed(s, path, since, nicks, label):
             alias = nicks.get((nick or "").lower())
             if gt and alias:
                 out[day]["games"][alias].append((gt, is_daily(d), ct))
-            if alias and d.get("isDailyChallenge") and amount(d.get("points")) is not None:
-                out[day]["points"][alias] = amount(d.get("points"))
+            if alias and ct and amount(d.get("points")) is not None:
+                out[day]["plays"][alias].append((ct, bool(d.get("isDailyChallenge")), amount(d.get("points"))))
         pag = j.get("paginationToken") if isinstance(j, dict) else None
         if not pag or oldest < since:
             break
@@ -169,8 +169,26 @@ def main():
         feed[day]["challenges"].update({k: v or feed[day]["challenges"].get(k, False) for k, v in inf["challenges"].items()})
         for a, lst in inf["games"].items():
             feed[day]["games"][a].extend(lst)
-        for a, pts in inf["points"].items():
-            feed[day]["points"].setdefault(a, pts)
+        for a, lst in inf["plays"].items():
+            feed[day]["plays"][a].extend(lst)
+
+    # token del diario de cada día: el que alguien tenga marcado como diario
+    for day, inf in feed.items():
+        dtoks = {ct for lst in inf["plays"].values() for ct, dly, _ in lst if dly}
+        dtoks |= {ct for ct, dly in inf["challenges"].items() if dly}
+        if day in listed:
+            dtoks.add(listed[day])
+        inf["points"] = {}
+        for a, lst in inf["plays"].items():
+            hit = [p for ct, dly, p in lst if dly or ct in dtoks]
+            if hit:
+                inf["points"][a] = hit[0]
+    for a in sorted(expected):
+        ds = sorted(d for d, inf in feed.items() if a in inf["points"])
+        anyp = sorted(d for d, inf in feed.items() if inf["plays"].get(a))
+        print(f"[feeds] {a}: diario con puntos en {len(ds)} días"
+              + (f" ({ds[0]} → {ds[-1]})" if ds else "")
+              + f"; alguna partida con puntos en {len(anyp)} días" + (f" ({anyp[0]} → {anyp[-1]})" if anyp else ""))
 
     todo = sorted(d for d in set(feed) | set(listed) if d not in complete)
     print(f"Días por intentar: {len(todo)} (ya completos: {len(complete)})")
