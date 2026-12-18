@@ -15,8 +15,8 @@ API = "https://www.geoguessr.com/api"
 DEBUG = "--debug" in sys.argv
 
 
-def session() -> requests.Session:
-    cookie = os.environ.get("GEOGUESSR_NCFA")
+def session(cookie=None) -> requests.Session:
+    cookie = cookie or os.environ.get("GEOGUESSR_NCFA")
     if not cookie:
         sys.exit("Falta la variable de entorno GEOGUESSR_NCFA (cookie _ncfa).")
     s = requests.Session()
