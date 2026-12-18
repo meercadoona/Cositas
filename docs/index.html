@@ -4,156 +4,317 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoGuessr · R vs Z</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-  :root{--bg:#0f1720;--card:#17212c;--line:#253241;--txt:#e6edf3;--mut:#8b9bab;--a:#4cc38a;--b:#f2a541;--tie:#8b9bab}
+  :root{--bg:#0f1720;--card:#17212c;--card2:#1c2835;--line:#253241;--txt:#e6edf3;--mut:#8b9bab;--a:#4cc38a;--b:#f2a541;--tie:#8b9bab;--real:#e5484d}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  main{max-width:900px;margin:0 auto;padding:20px 14px 40px}
-  h1{font-size:20px;margin:0 0 2px}
-  h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:28px 0 10px}
+  header{position:sticky;top:0;z-index:1000;background:rgba(15,23,32,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .top{max-width:900px;margin:0 auto;padding:12px 14px 0}
+  h1{font-size:18px;margin:0}
+  nav{display:flex;gap:4px;margin-top:10px}
+  nav a{flex:1;text-align:center;padding:9px 0;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px;border-bottom:2px solid transparent}
+  nav a.on{color:var(--txt);border-color:var(--a)}
+  main{max-width:900px;margin:0 auto;padding:14px 14px 48px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:26px 0 10px}
   .mut{color:var(--mut);font-size:13px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-  .score{display:flex;align-items:center;justify-content:center;gap:22px;text-align:center}
-  .score .n{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-  .score .name{font-weight:600;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
   .A{color:var(--a)} .B{color:var(--b)} .T{color:var(--tie)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:10px}
-  .stats div b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
-  .stats div span{font-size:12px;color:var(--mut)}
-  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-  td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
-  th{font-size:12px;color:var(--mut);font-weight:500}
-  td.r,th.r{text-align:right}
-  .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#ffffff14}
+  .score{display:flex;align-items:center;justify-content:center;gap:22px;text-align:center}
+  .score .n{font-size:46px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  .score .n.sm{font-size:30px}
+  .score .name{font-weight:600;margin-top:4px}
   .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:12px;display:flex}
   .bar i{display:block;height:100%}
-  .empty{color:var(--mut);font-size:14px;padding:6px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+  .kpi small{display:block;font-size:12px;color:var(--mut)}
+  .vs{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .vs td,.vs th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .vs th{font-size:12px;color:var(--mut);font-weight:500}
+  .vs tr:last-child td{border-bottom:0}
+  .r{text-align:right!important}
+  .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#ffffff14;white-space:nowrap}
+  .empty{color:var(--mut);font-size:14px;padding:4px 0}
+  select,button{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}
+  button{cursor:pointer;min-width:40px} button:disabled{opacity:.35;cursor:default}
+  .row{display:flex;gap:8px;align-items:center}
+  .row select{flex:1}
+  #map{height:320px;border-radius:12px;border:1px solid var(--line);background:#0b1118}
+  .round{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .round .hd{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .round .pl{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;align-items:baseline;padding:4px 0;font-variant-numeric:tabular-nums}
+  .round .pl .pts{font-weight:700}
+  .round .pl.win .pts::after{content:" ★";color:#f5d90a}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--real);color:#fff;font-size:12px;font-weight:700}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--mut)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  svg text{fill:var(--mut);font-size:19px}
+  .more{margin-top:8px;width:100%}
+  .leaflet-container{font:inherit}
 </style>
 </head>
 <body>
+<header><div class="top">
+  <h1>GeoGuessr · <span class="A" id="nA"></span> vs <span class="B" id="nB"></span></h1>
+  <nav><a href="#diario">Diario</a><a href="#temporada">Temporada</a><a href="#historico">Histórico</a></nav>
+</div></header>
 <main id="app"><p class="mut">Cargando…</p></main>
 <script>
+/* ---------- utilidades ---------- */
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const region=new Intl.DisplayNames(["es"],{type:"region"});
-const cname=c=>{try{return c?region.of(c):"?"}catch{return c}};
-const flag=c=>c&&c.length===2?String.fromCodePoint(...[...c.toUpperCase()].map(x=>127397+x.charCodeAt())):"";
+const cname=c=>{try{return c?region.of(c):"?"}catch{return c||"?"}};
+const flag=c=>c&&c.length===2?String.fromCodePoint(...[...c.toUpperCase()].map(x=>127397+x.charCodeAt())):"🏳️";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n==null||isNaN(n)?"–":Math.round(n).toLocaleString("es-ES");
+const km=m=>m==null?"–":m<1000?`${Math.round(m)} m`:m<10000?`${(m/1000).toLocaleString("es-ES",{maximumFractionDigits:1})} km`:`${fmt(m/1000)} km`;
+const pct=x=>x==null||isNaN(x)?"–":Math.round(x*100)+"%";
+const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
 const pad=n=>String(n).padStart(2,"0");
-const ymd=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;           // m: 0-11
-const cutoff=(y,m)=>Math.min(29,new Date(Date.UTC(y,m+1,0)).getUTCDate()); // 29, o 28 en febrero no bisiesto
-function seasonStart(iso){
-  const [y,m1,d]=iso.split("-").map(Number), m=m1-1;
-  if(d>=cutoff(y,m)) return ymd(y,m,cutoff(y,m));
-  const py=m===0?y-1:y, pm=m===0?11:m-1;
-  return ymd(py,pm,cutoff(py,pm));
-}
-function seasonInfo(start){
-  const [y,m1]=start.split("-").map(Number), m=m1-1;
-  const ny=m===11?y+1:y, nm=(m+1)%12;
-  const next=ymd(ny,nm,cutoff(ny,nm));
-  const end=new Date(next+"T00:00:00Z"); end.setUTCDate(end.getUTCDate()-1);
-  return {start,next,end:end.toISOString().slice(0,10),label:`${MESES[m]}/${MESES[nm]} ${ny}`};
-}
+const ymd=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const cutoff=(y,m)=>Math.min(29,new Date(Date.UTC(y,m+1,0)).getUTCDate());
+function seasonStart(iso){const[y,m1,d]=iso.split("-").map(Number),m=m1-1;if(d>=cutoff(y,m))return ymd(y,m,cutoff(y,m));const py=m===0?y-1:y,pm=m===0?11:m-1;return ymd(py,pm,cutoff(py,pm))}
+function seasonInfo(start){const[y,m1]=start.split("-").map(Number),m=m1-1,ny=m===11?y+1:y,nm=(m+1)%12,next=ymd(ny,nm,cutoff(ny,nm));const e=new Date(next+"T00:00:00Z");e.setUTCDate(e.getUTCDate()-1);return{start,next,end:e.toISOString().slice(0,10),label:`${MESES[m]}/${MESES[nm]} ${ny}`}}
 const todayMadrid=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid"}).format(new Date());
-const dmy=iso=>{const [y,m,d]=iso.split("-");return `${+d} ${MESES[m-1].slice(0,3).toLowerCase()}`};
+const dmy=iso=>{const[y,m,d]=iso.split("-");return`${+d} ${MESES[m-1].slice(0,3).toLowerCase()}`};
+const dlong=iso=>new Date(iso+"T12:00:00Z").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const daysBetween=(a,b)=>Math.round((new Date(b+"T00:00:00Z")-new Date(a+"T00:00:00Z"))/864e5);
+const placeTxt=r=>[r.place,r.region].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).map(esc).join(", ");
 
-Promise.all([fetch("config.json").then(r=>r.json()),fetch("data.json?"+Date.now()).then(r=>r.json())])
-.then(([cfg,data])=>render(cfg,data)).catch(e=>{document.getElementById("app").innerHTML=`<p>Error cargando datos: ${e}</p>`});
+/* ---------- gráficos SVG ---------- */
+function lineChart(series,labels,{h=230,yMin=null,yMax=25000}={}){
+  const W=600,P={l:52,r:12,t:12,b:30},n=labels.length;if(!n)return'<div class="empty">Sin datos.</div>';
+  const vals=series.flatMap(s=>s.values.filter(v=>v!=null));const lo=yMin??Math.max(0,Math.floor(Math.min(...vals)/2500)*2500),hi=yMax;
+  const x=i=>P.l+(n===1?(W-P.l-P.r)/2:i*(W-P.l-P.r)/(n-1)),y=v=>P.t+(1-(v-lo)/(hi-lo||1))*(h-P.t-P.b);
+  let g="";for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#253241"/><text x="${P.l-6}" y="${y(v)+4}" text-anchor="end">${fmt(v/1000)}k</text>`}
+  const step=Math.ceil(n/6);labels.forEach((l,i)=>{if(i%step===0||i===n-1)g+=`<text x="${x(i)}" y="${h-6}" text-anchor="middle">${esc(l)}</text>`});
+  const paths=series.map(s=>{let d="",pen=false;s.values.forEach((v,i)=>{if(v==null){pen=false;return}d+=`${pen?"L":"M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;pen=true});
+    const dots=n<=40?s.values.map((v,i)=>v==null?"":`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${s.color}"/>`).join(""):"";
+    return`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="3" stroke-linejoin="round"/>${dots}`}).join("");
+  return`<svg viewBox="0 0 ${W} ${h}" width="100%">${g}${paths}</svg>`;
+}
+function barsChart(groups,series,{h=230}={}){
+  const W=600,P={l:40,r:6,t:12,b:30},n=groups.length,hi=Math.max(1,...series.flatMap(s=>s.values));
+  const gw=(W-P.l-P.r)/n,bw=Math.min(22,gw/(series.length+1));
+  let g="";for(let k=0;k<=4;k++){const v=hi*k/4,yy=P.t+(1-k/4)*(h-P.t-P.b);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${yy}" y2="${yy}" stroke="#253241"/><text x="${P.l-5}" y="${yy+4}" text-anchor="end">${Math.round(v)}</text>`}
+  groups.forEach((l,i)=>{const cx=P.l+gw*i+gw/2;g+=`<text x="${cx}" y="${h-6}" text-anchor="middle">${esc(l)}</text>`;
+    series.forEach((s,j)=>{const v=s.values[i],bh=v/hi*(h-P.t-P.b),bx=cx-(series.length*bw)/2+j*bw;g+=`<rect x="${bx+1}" y="${h-P.b-bh}" width="${bw-2}" height="${bh}" rx="2" fill="${s.color}"/>`})});
+  return`<svg viewBox="0 0 ${W} ${h}" width="100%">${g}</svg>`;
+}
 
-function render(cfg,data){
-  const [A,B]=cfg.players.map(p=>p.alias);
-  const cls={[A]:"A",[B]:"B"};
-  const days=data.days.filter(d=>d.players[A]&&d.players[B]).map(d=>{
-    const a=d.players[A].total,b=d.players[B].total;
-    return {...d,a,b,winner:a>b?A:b>a?B:null};
-  });
+/* ---------- carga ---------- */
+let CFG,DATA,A,B,CLS,DAYS,ROUNDS,SEASONS,CUR,TITLES;
+Promise.all([fetch("config.json?"+Date.now()).then(r=>r.json()),fetch("data.json?"+Date.now()).then(r=>r.json())])
+.then(([c,d])=>{CFG=c;DATA=d;prepare();route();addEventListener("hashchange",route)})
+.catch(e=>{document.getElementById("app").innerHTML=`<p>Error cargando datos: ${esc(e)}</p>`});
 
-  // ---- temporadas ----
-  const seasons={};
-  const S=s=>seasons[s]??={...seasonInfo(s),wins:{[A]:0,[B]:0},ties:0,days:[]};
-  if(cfg.seed){const s=S(seasonStart(cfg.seed.season_start));s.wins[A]+=cfg.seed.wins[A]||0;s.wins[B]+=cfg.seed.wins[B]||0;s.ties+=cfg.seed.ties||0;s.seeded=true}
-  const until=cfg.seed?.until||"";
-  for(const d of days){if(d.date<=until)continue;const s=S(seasonStart(d.date));s.days.push(d);d.winner?s.wins[d.winner]++:s.ties++}
-  const today=todayMadrid(), cur=S(seasonStart(today));
-  const daysLeft=Math.round((new Date(cur.next)-new Date(today))/864e5);
-  const past=Object.values(seasons).filter(s=>s.start<cur.start).sort((x,y)=>y.start.localeCompare(x.start));
-  const titles={[A]:0,[B]:0};
-  past.forEach(s=>{s.champ=s.wins[A]>s.wins[B]?A:s.wins[B]>s.wins[A]?B:null;if(s.champ)titles[s.champ]++});
+function prepare(){
+  [A,B]=CFG.players.map(p=>p.alias);CLS={[A]:"A",[B]:"B"};
+  document.getElementById("nA").textContent=A;document.getElementById("nB").textContent=B;
+  DAYS=DATA.days.filter(d=>d.players[A]&&d.players[B]).map(d=>{const a=d.players[A].total,b=d.players[B].total;return{...d,a,b,winner:a>b?A:b>a?B:null,margin:Math.abs(a-b)}});
+  ROUNDS=DAYS.flatMap(d=>{const ra=d.players[A].rounds||[],rb=d.players[B].rounds||[];return ra.map((r,i)=>({date:d.date,i,loc:r.country?r:(rb[i]||r),[A]:r,[B]:rb[i]})).filter(x=>x[B])});
+  // temporadas
+  SEASONS={};const S=s=>SEASONS[s]??={...seasonInfo(s),wins:{[A]:0,[B]:0},ties:0,days:[]};
+  const seed=CFG.seed,seedS=seed?seasonStart(seed.season_start):null;
+  if(seed){const s=S(seedS);s.wins[A]+=seed.wins[A]||0;s.wins[B]+=seed.wins[B]||0;s.ties+=seed.ties||0;s.seedUntil=seed.until}
+  for(const d of DAYS){const s=S(seasonStart(d.date));s.days.push(d);if(seed&&s.start===seedS&&d.date<=seed.until)continue;d.winner?s.wins[d.winner]++:s.ties++}
+  CUR=S(seasonStart(todayMadrid()));
+  TITLES={[A]:0,[B]:0};Object.values(SEASONS).forEach(s=>{s.champ=s.wins[A]>s.wins[B]?A:s.wins[B]>s.wins[A]?B:null;if(s.start<CUR.start&&s.champ)TITLES[s.champ]++});
+}
 
-  // ---- estadísticas por jugador ----
-  function stats(p){
-    const totals=days.map(d=>d.players[p].total);
-    const rounds=days.flatMap(d=>d.players[p].rounds||[]);
-    const byC={};
-    rounds.forEach(r=>{if(!r.country)return;(byC[r.country]??={n:0,sum:0,hit:0}).n++;byC[r.country].sum+=r.score||0;if(r.guess_country===r.country)byC[r.country].hit++});
-    const list=Object.entries(byC).map(([c,v])=>({c,n:v.n,avg:v.sum/v.n,hit:v.hit/v.n}));
-    const minN=list.some(x=>x.n>=3)?3:list.some(x=>x.n>=2)?2:1;
-    const elig=list.filter(x=>x.n>=minN);
-    let streak=0;for(let i=days.length-1;i>=0&&days[i].winner===p;i--)streak++;
-    let best=0,run=0;days.forEach(d=>{run=d.winner===p?run+1:0;best=Math.max(best,run)});
-    const withC=rounds.filter(r=>r.country&&r.guess_country);
-    return {
-      n:totals.length,
-      avg:totals.reduce((a,b)=>a+b,0)/(totals.length||1),
-      best:Math.max(0,...totals),
-      perfect:rounds.filter(r=>r.score===5000).length,
-      dist:rounds.length?rounds.map(r=>r.dist_m).sort((a,b)=>a-b)[Math.floor(rounds.length/2)]/1000:null,
-      hit:withC.length?withC.filter(r=>r.guess_country===r.country).length/withC.length*100:null,
-      wins:days.filter(d=>d.winner===p).length,
-      streak,bestStreak:best,
-      top:[...elig].sort((x,y)=>y.avg-x.avg).slice(0,5),
-      worst:[...elig].sort((x,y)=>x.avg-y.avg).slice(0,5),
-      minN
-    };
-  }
-  const st={[A]:stats(A),[B]:stats(B)};
-  const diff=days.length?days.reduce((s,d)=>s+(d.a-d.b),0)/days.length:0;
+function route(){
+  const t=(location.hash||"#diario").slice(1).split("/")[0];
+  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+t));
+  const app=document.getElementById("app");
+  ({diario:viewDaily,temporada:viewSeason,historico:viewHistory}[t]||viewDaily)(app);
+  scrollTo(0,0);
+}
 
-  const ctable=(rows,p)=>rows.length?`<table><tr><th>País</th><th class="r">Rondas</th><th class="r">Media</th></tr>${rows.map(r=>`<tr><td>${flag(r.c)} ${cname(r.c)}</td><td class="r">${r.n}</td><td class="r ${cls[p]}">${fmt(r.avg)}</td></tr>`).join("")}</table>`:`<div class="empty">Aún sin datos.</div>`;
-  const tot=cur.wins[A]+cur.wins[B]+cur.ties||1;
+/* ---------- estadísticas de un conjunto de días ---------- */
+function playerStats(p,days,rounds){
+  const tot=days.map(d=>d.players[p].total),rr=rounds.map(r=>r[p]);
+  const withC=rounds.filter(r=>r.loc.country&&r[p].guess_country);
+  let run=0,best=0;days.forEach(d=>{run=d.winner===p?run+1:0;best=Math.max(best,run)});
+  let cur=0;for(let i=days.length-1;i>=0&&days[i].winner===p;i--)cur++;
+  const times=rr.map(r=>r.time_s).filter(x=>x!=null);
+  return{n:tot.length,avg:avg(tot),best:tot.length?Math.max(...tot):null,worst:tot.length?Math.min(...tot):null,
+    perfect:rr.filter(r=>r.score===5000).length,dist:median(rr.map(r=>r.dist_m).filter(x=>x!=null)),
+    hit:withC.length?withC.filter(r=>r[p].guess_country===r.loc.country).length/withC.length:null,
+    roundsWon:rounds.filter(r=>r[p].score>r[p===A?B:A].score).length,time:avg(times),
+    wins:days.filter(d=>d.winner===p).length,bestStreak:best,curStreak:cur,
+    roundAvg:avg(rr.map(r=>r.score).filter(x=>x!=null))};
+}
+function statsCards(days,rounds,extra={}){
+  const st={[A]:playerStats(A,days,rounds),[B]:playerStats(B,days,rounds)};
+  const rows=[["Puntuación media",s=>fmt(s.avg)],["Mejor partida",s=>fmt(s.best)],["Peor partida",s=>fmt(s.worst)],["Media por ronda",s=>fmt(s.roundAvg)],
+    ["Distancia mediana",s=>km(s.dist)],["País acertado",s=>pct(s.hit)],["Rondas de 5000",s=>s.perfect],["Rondas ganadas",s=>s.roundsWon],
+    ["Tiempo medio por ronda",s=>s.time==null?"–":`${Math.round(s.time)} s`],["Racha máx. victorias",s=>s.bestStreak],...(extra.rows||[])];
+  const better=(i,s)=>{const k=["avg","best","worst","roundAvg","dist","hit","perfect","roundsWon","time","bestStreak"][i];if(!k)return"";const lowGood=k==="dist"||k==="time";const va=st[A][k],vb=st[B][k];if(va==null||vb==null||va===vb)return"";return(lowGood?va<vb:va>vb)?A:B};
+  return`<div class="card"><table class="vs"><tr><th></th><th class="r A">${A}</th><th class="r B">${B}</th></tr>${rows.map(([l,f],i)=>{const w=better(i);return`<tr><td class="mut">${l}</td><td class="r ${w===A?"A":""}" style="${w===A?"font-weight:700":""}">${f(st[A],A)}</td><td class="r ${w===B?"B":""}" style="${w===B?"font-weight:700":""}">${f(st[B],B)}</td></tr>`}).join("")}</table></div>`;
+}
+function countryAgg(rounds){
+  const m={};rounds.forEach(r=>{const c=r.loc.country;if(!c)return;const o=m[c]??={c,n:0,[A]:[],[B]:[],hitA:0,hitB:0};o.n++;o[A].push(r[A].score);o[B].push(r[B].score);if(r[A].guess_country===c)o.hitA++;if(r[B].guess_country===c)o.hitB++});
+  return Object.values(m).map(o=>({...o,avgA:avg(o[A]),avgB:avg(o[B]),avg:(avg(o[A])+avg(o[B]))/2}));
+}
+function countryTable(list,limit,id){
+  if(!list.length)return'<div class="empty">Aún sin datos.</div>';
+  const row=o=>{const w=o.avgA>o.avgB?A:o.avgB>o.avgA?B:null;return`<tr><td>${flag(o.c)} ${esc(cname(o.c))}</td><td class="r mut">${o.n}</td><td class="r ${w===A?"A":""}">${fmt(o.avgA)}</td><td class="r ${w===B?"B":""}">${fmt(o.avgB)}</td></tr>`};
+  const head=`<tr><th>País</th><th class="r">Rondas</th><th class="r A">${A}</th><th class="r B">${B}</th></tr>`;
+  const extra=list.length>limit?`<button class="more" onclick="this.previousElementSibling.querySelectorAll('tr.h').forEach(t=>t.classList.remove('h'));this.previousElementSibling.querySelectorAll('tr').forEach(t=>t.style.display='');this.remove()">Ver los ${list.length}</button>`:"";
+  return`<table class="vs">${head}${list.map((o,i)=>row(o).replace("<tr>",i>=limit?'<tr style="display:none">':"<tr>")).join("")}</table>${extra}`;
+}
+const minN=list=>list.some(x=>x.n>=3)?3:list.some(x=>x.n>=2)?2:1;
 
-  document.getElementById("app").innerHTML=`
-  <h1>GeoGuessr · <span class="A">${A}</span> vs <span class="B">${B}</span></h1>
-  <div class="mut">Actualizado: ${data.updated?new Date(data.updated).toLocaleString("es-ES",{timeZone:"Europe/Madrid"}):"–"}</div>
-
-  <h2>Temporada ${cur.label}</h2>
+/* ---------- DIARIO ---------- */
+let map;
+function viewDaily(app){
+  if(!DAYS.length){app.innerHTML='<div class="empty">Todavía no hay partidas registradas.</div>';return}
+  const want=(location.hash.split("/")[1])||DAYS[DAYS.length-1].date;
+  let idx=DAYS.findIndex(d=>d.date===want);if(idx<0)idx=DAYS.length-1;
+  const d=DAYS[idx],ra=d.players[A].rounds||[],rb=d.players[B].rounds||[];
+  const rw={[A]:0,[B]:0};ra.forEach((r,i)=>{if(rb[i]){if(r.score>rb[i].score)rw[A]++;else if(rb[i].score>r.score)rw[B]++}});
+  const go=i=>`#diario/${DAYS[i].date}`;
+  app.innerHTML=`
+  <div class="row">
+    <button ${idx<=0?"disabled":""} onclick="location.hash='${idx>0?go(idx-1):""}'">‹</button>
+    <select onchange="location.hash='#diario/'+this.value">${[...DAYS].reverse().map(x=>`<option value="${x.date}" ${x.date===d.date?"selected":""}>${dmy(x.date)} ${x.date.slice(0,4)}${x.winner?` · ${x.winner}`:" · empate"}</option>`).join("")}</select>
+    <button ${idx>=DAYS.length-1?"disabled":""} onclick="location.hash='${idx<DAYS.length-1?go(idx+1):""}'">›</button>
+  </div>
+  <p class="mut" style="margin:10px 0 8px">${(s=>s[0].toUpperCase()+s.slice(1))(dlong(d.date))}${d.unconfirmed?" · <span title='Recuperado del feed sin confirmar que fuera el diario'>(sin confirmar)</span>":""}</p>
   <div class="card">
     <div class="score">
-      <div><div class="n A">${cur.wins[A]}</div><div class="name">${A}</div></div>
-      <div class="mut" style="font-size:28px">–</div>
-      <div><div class="n B">${cur.wins[B]}</div><div class="name">${B}</div></div>
+      <div><div class="n sm A">${fmt(d.a)}</div><div class="name">${A}</div></div>
+      <div>${d.winner?`<span class="pill ${CLS[d.winner]}">Gana ${d.winner}</span>`:`<span class="pill T">Empate</span>`}<div class="mut" style="margin-top:6px">+${fmt(d.margin)} pts</div></div>
+      <div><div class="n sm B">${fmt(d.b)}</div><div class="name">${B}</div></div>
     </div>
-    <div class="bar"><i style="width:${cur.wins[A]/tot*100}%;background:var(--a)"></i><i style="width:${cur.ties/tot*100}%;background:var(--tie)"></i><i style="width:${cur.wins[B]/tot*100}%;background:var(--b)"></i></div>
-    <div class="mut" style="text-align:center;margin-top:8px">${dmy(cur.start)} → ${dmy(cur.end)} · ${cur.ties} empate${cur.ties===1?"":"s"} · quedan ${daysLeft} día${daysLeft===1?"":"s"}</div>
+    ${ra.length?`<div class="mut" style="text-align:center;margin-top:10px">Rondas ganadas: <b class="A">${rw[A]}</b> – <b class="B">${rw[B]}</b></div>`:""}
   </div>
+  ${ra.length&&ra[0].lat!=null?`<h2>Mapa</h2><div id="map"></div>
+  <div class="legend"><span><i style="background:var(--real)"></i>Ubicación real</span><span><i style="background:var(--a)"></i>${A}</span><span><i style="background:var(--b)"></i>${B}</span></div>`:""}
+  <h2>Rondas</h2>
+  ${ra.length?ra.map((r,i)=>{const o=rb[i]||{},loc=r.country?r:o;const pr=(p,x,y)=>`<div class="pl ${x.score>(y?.score??-1)?"win":""}"><b class="${CLS[p]}">${p}</b><span class="mut">${km(x.dist_m)}${x.time_s!=null?` · ${x.time_s} s`:""} · ${flag(x.guess_country)} ${esc(x.guess_place||cname(x.guess_country))}</span><span class="pts ${CLS[p]}">${fmt(x.score)}</span></div>`;
+    return`<div class="round"><div class="hd"><div><span class="num">${i+1}</span> ${flag(loc.country)} <b>${esc(cname(loc.country))}</b></div></div><div class="mut" style="margin:-4px 0 6px 30px">${placeTxt(loc)||"&nbsp;"}</div>${pr(A,r,o)}${rb[i]?pr(B,o,r):""}</div>`}).join(""):'<div class="empty">Este día solo tiene la puntuación total.</div>'}`;
+  if(ra.length&&ra[0].lat!=null)drawMap(ra,rb);
+}
+function drawMap(ra,rb){
+  if(typeof L==="undefined"){document.getElementById("map").innerHTML='<div class="empty" style="padding:12px">No se pudo cargar el mapa.</div>';return}
+  if(map){map.remove();map=null}
+  map=L.map("map",{worldCopyJump:true,attributionControl:true});
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{attribution:'© OpenStreetMap © CARTO',maxZoom:18}).addTo(map);
+  const pts=[];
+  ra.forEach((r,i)=>{const loc=r.lat!=null?r:rb[i];if(!loc||loc.lat==null)return;const real=[loc.lat,loc.lng];pts.push(real);
+    [[r,"#4cc38a",A],[rb[i],"#f2a541",B]].forEach(([g,col,p])=>{if(!g||g.glat==null)return;const gp=[g.glat,g.glng];pts.push(gp);
+      L.polyline([real,gp],{color:col,weight:2,opacity:.7,dashArray:"4 5"}).addTo(map);
+      L.circleMarker(gp,{radius:6,color:"#0f1720",weight:2,fillColor:col,fillOpacity:1}).bindPopup(`<b>${p}</b> · ronda ${i+1}<br>${fmt(g.score)} pts · ${km(g.dist_m)}`).addTo(map)});
+    L.marker(real,{icon:L.divIcon({className:"",html:`<span class="num" style="box-shadow:0 0 0 2px #0f1720">${i+1}</span>`,iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(`<b>Ronda ${i+1}</b><br>${flag(loc.country)} ${esc(cname(loc.country))}<br>${placeTxt(loc)}`).addTo(map)});
+  if(pts.length)map.fitBounds(pts,{padding:[24,24],maxZoom:6});else map.setView([20,0],1);
+}
 
-  <h2>Últimos días</h2>
-  <div class="card">${days.length?`<table><tr><th>Día</th><th class="r">${A}</th><th class="r">${B}</th><th class="r">Ganador</th></tr>${days.slice(-10).reverse().map(d=>`<tr><td>${dmy(d.date)}</td><td class="r">${fmt(d.a)}</td><td class="r">${fmt(d.b)}</td><td class="r">${d.winner?`<span class="pill ${cls[d.winner]}">${d.winner}</span>`:`<span class="pill T">Empate</span>`}</td></tr>`).join("")}</table>`:`<div class="empty">Todavía no hay días registrados automáticamente.</div>`}</div>
+/* ---------- TEMPORADA ---------- */
+function viewSeason(app){
+  const list=Object.values(SEASONS).sort((x,y)=>y.start.localeCompare(x.start));
+  const want=location.hash.split("/")[1]||CUR.start;const s=SEASONS[want]||CUR;
+  const isCur=s.start===CUR.start,today=todayMadrid(),left=daysBetween(today,s.next);
+  const tot=s.wins[A]+s.wins[B]+s.ties||1;
+  const days=s.days,rounds=ROUNDS.filter(r=>seasonStart(r.date)===s.start);
+  const ca=countryAgg(rounds).sort((x,y)=>y.n-x.n);
+  // victorias acumuladas
+  let ca_=0,cb_=0;const cum=days.map(d=>{if(d.winner===A)ca_++;if(d.winner===B)cb_++;return[ca_,cb_]});
+  app.innerHTML=`
+  <select style="width:100%" onchange="location.hash='#temporada/'+this.value">${list.map(x=>`<option value="${x.start}" ${x.start===s.start?"selected":""}>${x.label}${x.start===CUR.start?" (actual)":""}</option>`).join("")}</select>
+  <h2>${s.label}</h2>
+  <div class="card">
+    <div class="score">
+      <div><div class="n A">${s.wins[A]}</div><div class="name">${A}</div></div>
+      <div class="mut" style="font-size:26px">–</div>
+      <div><div class="n B">${s.wins[B]}</div><div class="name">${B}</div></div>
+    </div>
+    <div class="bar"><i style="width:${s.wins[A]/tot*100}%;background:var(--a)"></i><i style="width:${s.ties/tot*100}%;background:var(--tie)"></i><i style="width:${s.wins[B]/tot*100}%;background:var(--b)"></i></div>
+    <div class="mut" style="text-align:center;margin-top:8px">${dmy(s.start)} → ${dmy(s.end)} · ${s.ties} empate${s.ties===1?"":"s"}${isCur?` · quedan ${left} día${left===1?"":"s"}`:s.champ?` · campeón <b class="${CLS[s.champ]}">${s.champ}</b>`:" · empate"}</div>
+    ${s.seedUntil?`<div class="mut" style="text-align:center;margin-top:4px;font-size:12px">Marcador manual hasta el ${dmy(s.seedUntil)}</div>`:""}
+  </div>
+  <h2>Puntuación diaria</h2>
+  <div class="card">${lineChart([{color:"#4cc38a",values:days.map(d=>d.a)},{color:"#f2a541",values:days.map(d=>d.b)}],days.map(d=>dmy(d.date)))}
+  <div class="legend"><span><i style="background:var(--a)"></i>${A}</span><span><i style="background:var(--b)"></i>${B}</span></div></div>
+  ${days.length>1&&!s.seedUntil?`<h2>Carrera de victorias</h2><div class="card">${lineChart([{color:"#4cc38a",values:cum.map(c=>c[0])},{color:"#f2a541",values:cum.map(c=>c[1])}],days.map(d=>dmy(d.date)),{yMin:0,yMax:Math.max(1,...cum.flat())})}</div>`:""}
+  <h2>Rendimiento en la temporada</h2>${days.length?statsCards(days,rounds):'<div class="empty">Sin partidas registradas en esta temporada.</div>'}
+  <h2>Países de la temporada</h2><div class="card">${countryTable(ca,8)}</div>
+  <h2>Días</h2>
+  <div class="card">${days.length?`<table class="vs"><tr><th>Día</th><th class="r A">${A}</th><th class="r B">${B}</th><th class="r">Ganador</th></tr>${[...days].reverse().map(d=>`<tr onclick="location.hash='#diario/${d.date}'" style="cursor:pointer"><td>${dmy(d.date)}</td><td class="r">${fmt(d.a)}</td><td class="r">${fmt(d.b)}</td><td class="r">${d.winner?`<span class="pill ${CLS[d.winner]}">${d.winner}</span>`:`<span class="pill T">Empate</span>`}</td></tr>`).join("")}</table>`:'<div class="empty">Sin días registrados.</div>'}</div>`;
+}
 
-  <h2>Rendimiento</h2>
-  <div class="grid">${[A,B].map(p=>{const s=st[p];return `
-    <div class="card"><b class="${cls[p]}" style="font-size:17px">${p}</b>
-      <div class="stats">
-        <div><b>${fmt(s.avg)}</b><span>Puntuación media</span></div>
-        <div><b>${fmt(s.best)}</b><span>Mejor partida</span></div>
-        <div><b>${s.dist==null?"–":fmt(s.dist)+" km"}</b><span>Distancia mediana</span></div>
-        <div><b>${s.hit==null?"–":Math.round(s.hit)+"%"}</b><span>País acertado</span></div>
-        <div><b>${s.perfect}</b><span>Rondas de 5000</span></div>
-        <div><b>${s.streak} <small class="mut">(máx ${s.bestStreak})</small></b><span>Racha de victorias</span></div>
-        <div><b>${titles[p]}</b><span>Temporadas ganadas</span></div>
-        <div><b>${s.n}</b><span>Partidas registradas</span></div>
-      </div></div>`}).join("")}</div>
-  <div class="mut" style="margin-top:8px">Diferencia media por partida: ${diff>0?`<b class="A">${A} +${fmt(diff)}</b>`:diff<0?`<b class="B">${B} +${fmt(-diff)}</b>`:"0"}</div>
+/* ---------- HISTÓRICO ---------- */
+function viewHistory(app){
+  const today=todayMadrid(),streak=CFG.streak_start?daysBetween(CFG.streak_start,today)+1:null;
+  const totW={[A]:0,[B]:0};let totT=0;Object.values(SEASONS).forEach(s=>{totW[A]+=s.wins[A];totW[B]+=s.wins[B];totT+=s.ties});
+  const ca=countryAgg(ROUNDS),mn=minN(ca),elig=ca.filter(o=>o.n>=mn);
+  const best=k=>[...elig].sort((x,y)=>y[k]-x[k]).slice(0,5),worst=k=>[...elig].sort((x,y)=>x[k]-y[k]).slice(0,5);
+  const mini=(rows,k,p)=>rows.length?`<table class="vs">${rows.map(o=>`<tr><td>${flag(o.c)} ${esc(cname(o.c))} <span class="mut">(${o.n})</span></td><td class="r ${CLS[p]}">${fmt(o[k])}</td></tr>`).join("")}</table>`:'<div class="empty">Aún sin datos.</div>';
+  // regiones
+  const reg={};ROUNDS.forEach(r=>{const l=r.loc;if(!l.region)return;const k=l.country+"|"+l.region;const o=reg[k]??={c:l.country,region:l.region,n:0,s:[]};o.n++;o.s.push(r[A].score,r[B].score)});
+  const regs=Object.values(reg).map(o=>({...o,avg:avg(o.s)}));
+  const topReg=[...regs].sort((x,y)=>y.n-x.n||y.avg-x.avg).slice(0,10);
+  const hardReg=regs.filter(o=>o.n>=2).sort((x,y)=>x.avg-y.avg).slice(0,5);
+  // continentes aproximados por país no disponibles offline: usamos meses
+  const months={};DAYS.forEach(d=>{const k=d.date.slice(0,7);(months[k]??={a:[],b:[]}).a.push(d.a);months[k].b.push(d.b)});
+  const mk=Object.keys(months).sort();
+  // histograma
+  const bins=[0,5000,10000,15000,20000,25001],bl=["0-5k","5-10k","10-15k","15-20k","20-25k"];
+  const hist=p=>bins.slice(0,-1).map((lo,i)=>DAYS.filter(d=>d.players[p].total>=lo&&d.players[p].total<bins[i+1]).length);
+  // récords
+  const byMargin=[...DAYS].filter(d=>d.winner).sort((x,y)=>y.margin-x.margin);
+  const closest=p=>[...ROUNDS].filter(r=>r[p].dist_m!=null).sort((x,y)=>x[p].dist_m-y[p].dist_m)[0];
+  const farthest=p=>[...ROUNDS].filter(r=>r[p].dist_m!=null).sort((x,y)=>y[p].dist_m-x[p].dist_m)[0];
+  const rec=(label,html)=>`<tr><td class="mut">${label}</td><td class="r">${html}</td></tr>`;
+  const rRound=(r,p)=>r?`<b class="${CLS[p]}">${km(r[p].dist_m)}</b> <span class="mut">${flag(r.loc.country)} ${esc(r.loc.place||cname(r.loc.country))} · <a href="#diario/${r.date}" style="color:inherit">${dmy(r.date)}</a></span>`:"–";
+  const past=Object.values(SEASONS).filter(s=>s.start<CUR.start).sort((x,y)=>y.start.localeCompare(x.start));
+  const t=totW[A]+totW[B]+totT||1;
+  app.innerHTML=`
+  <div class="kpis">
+    ${streak?`<div class="kpi"><b>🔥 ${streak}</b><small>días seguidos jugando</small></div>`:""}
+    <div class="kpi"><b><span class="A">${totW[A]}</span> – <span class="B">${totW[B]}</span></b><small>victorias totales${totT?` · ${totT} empates`:""}</small></div>
+    <div class="kpi"><b><span class="A">${TITLES[A]}</span> – <span class="B">${TITLES[B]}</span></b><small>temporadas ganadas</small></div>
+    <div class="kpi"><b>${DAYS.length}</b><small>partidas con datos</small></div>
+  </div>
+  <div class="bar"><i style="width:${totW[A]/t*100}%;background:var(--a)"></i><i style="width:${totT/t*100}%;background:var(--tie)"></i><i style="width:${totW[B]/t*100}%;background:var(--b)"></i></div>
 
-  ${[A,B].map(p=>`
-  <h2>${p}: mejores países</h2><div class="card">${ctable(st[p].top,p)}</div>
-  <h2>${p}: peores países</h2><div class="card">${ctable(st[p].worst,p)}</div>
-  <div class="mut" style="margin-top:6px">Mínimo ${st[p].minN} ronda${st[p].minN>1?"s":""} por país.</div>`).join("")}
+  <h2>Cara a cara</h2>${DAYS.length?statsCards(DAYS,ROUNDS,{rows:[["Racha actual de victorias",s=>s.curStreak]]}):'<div class="empty">Sin datos.</div>'}
+
+  <h2>Media mensual</h2>
+  <div class="card">${lineChart([{color:"#4cc38a",values:mk.map(k=>avg(months[k].a))},{color:"#f2a541",values:mk.map(k=>avg(months[k].b))}],mk.map(k=>MESES[+k.slice(5)-1].slice(0,3)))}<div class="legend"><span><i style="background:var(--a)"></i>${A}</span><span><i style="background:var(--b)"></i>${B}</span></div></div>
+
+  <h2>Distribución de puntuaciones</h2>
+  <div class="card">${barsChart(bl,[{color:"#4cc38a",values:hist(A)},{color:"#f2a541",values:hist(B)}])}
+  <div class="legend"><span><i style="background:var(--a)"></i>${A}</span><span><i style="background:var(--b)"></i>${B}</span><span>partidas por rango</span></div></div>
+
+  <h2>Récords</h2>
+  <div class="card"><table class="vs">
+    ${byMargin[0]?rec("Mayor paliza",`<span class="pill ${CLS[byMargin[0].winner]}">${byMargin[0].winner}</span> +${fmt(byMargin[0].margin)} <span class="mut">· <a href="#diario/${byMargin[0].date}" style="color:inherit">${dmy(byMargin[0].date)}</a></span>`):""}
+    ${byMargin.length?rec("Día más ajustado",(()=>{const d=byMargin[byMargin.length-1];return`<span class="pill ${CLS[d.winner]}">${d.winner}</span> +${fmt(d.margin)} <span class="mut">· <a href="#diario/${d.date}" style="color:inherit">${dmy(d.date)}</a></span>`})()):""}
+    ${[A,B].map(p=>rec(`Guess más cercano · ${p}`,rRound(closest(p),p))).join("")}
+    ${[A,B].map(p=>rec(`Guess más lejano · ${p}`,rRound(farthest(p),p))).join("")}
+  </table></div>
+
+  <h2>Países: quién domina</h2>
+  <div class="card">${countryTable([...ca].sort((x,y)=>y.n-x.n),12)}</div>
+
+  <div class="grid" style="margin-top:12px">${[A,B].map(p=>{const k=p===A?"avgA":"avgB";return`
+    <div class="card"><b class="${CLS[p]}">${p} · mejores países</b>${mini(best(k),k,p)}</div>
+    <div class="card"><b class="${CLS[p]}">${p} · peores países</b>${mini(worst(k),k,p)}</div>`}).join("")}</div>
+  <div class="mut" style="margin-top:6px">Mínimo ${mn} ronda${mn>1?"s":""} por país.</div>
+
+  <h2>Zonas más visitadas</h2>
+  <div class="card">${topReg.length?`<table class="vs"><tr><th>Región</th><th class="r">Rondas</th><th class="r">Media</th></tr>${topReg.map(o=>`<tr><td>${flag(o.c)} ${esc(o.region)}</td><td class="r mut">${o.n}</td><td class="r">${fmt(o.avg)}</td></tr>`).join("")}</table>`:'<div class="empty">Aún sin datos.</div>'}</div>
+  ${hardReg.length?`<h2>Zonas atragantadas</h2><div class="card"><table class="vs"><tr><th>Región</th><th class="r">Rondas</th><th class="r">Media</th></tr>${hardReg.map(o=>`<tr><td>${flag(o.c)} ${esc(o.region)}</td><td class="r mut">${o.n}</td><td class="r">${fmt(o.avg)}</td></tr>`).join("")}</table></div>`:""}
 
   <h2>Historial de temporadas</h2>
-  <div class="card">${past.length?`<table><tr><th>Temporada</th><th class="r">${A}</th><th class="r">${B}</th><th class="r">Campeón</th></tr>${past.map(s=>`<tr><td>${s.label}</td><td class="r">${s.wins[A]}</td><td class="r">${s.wins[B]}</td><td class="r">${s.champ?`<span class="pill ${cls[s.champ]}">${s.champ}</span>`:`<span class="pill T">Empate</span>`}</td></tr>`).join("")}</table>`:`<div class="empty">La primera temporada termina el ${dmy(cur.end)}.</div>`}</div>
-  `;
+  <div class="card">${past.length?`<table class="vs"><tr><th>Temporada</th><th class="r A">${A}</th><th class="r B">${B}</th><th class="r">Campeón</th></tr>${past.map(s=>`<tr onclick="location.hash='#temporada/${s.start}'" style="cursor:pointer"><td>${s.label}</td><td class="r">${s.wins[A]}</td><td class="r">${s.wins[B]}</td><td class="r">${s.champ?`<span class="pill ${CLS[s.champ]}">${s.champ}</span>`:`<span class="pill T">Empate</span>`}</td></tr>`).join("")}</table>`:`<div class="empty">La primera temporada termina el ${dmy(CUR.end)}.</div>`}</div>
+  <p class="mut" style="margin-top:18px">Actualizado: ${DATA.updated?new Date(DATA.updated).toLocaleString("es-ES",{timeZone:"Europe/Madrid"}):"–"}</p>`;
 }
 </script>
 </body>

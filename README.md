@@ -13,6 +13,12 @@ Cada noche GitHub Actions descarga el desafío diario (clasificación de amigos)
 5. **Web**: Settings → Pages → Deploy from a branch → `main` / `/docs`.
 6. **Prueba**: pestaña Actions → «GeoGuessr diario» → Run workflow (después de que hayáis jugado los dos).
 
+## Recuperar el histórico (una vez)
+
+Actions → «GeoGuessr histórico (una vez)» → Run workflow (por defecto desde el 29/07/2026). El log dice cuántos días ha recuperado. Los días marcados «sin confirmar» vienen del feed de actividad y podrían no ser el diario.
+
+La web tiene tres pestañas: **Diario** (mapa y rondas de cada día), **Temporada** (marcador, gráficas, países) e **Histórico** (totales, récords, países y zonas).
+
 ## Mantenimiento
 
 - Si un día falla con «La cookie _ncfa ha caducado», GitHub te avisa por email: repite el paso 4 con una cookie nueva.
@@ -25,10 +31,7 @@ La API de GeoGuessr no es oficial y puede cambiar. Ejecútalo en local con:
 
 ```
 pip install requests reverse_geocoder
-GEOGUESSR_NCFA=tu_cookie python tracker/fetch.py --debug
+GEOGUESSR_NCFA=tu_cookie GEOGUESSR_NICKS="R=nick1,Z=nick2" python tracker/fetch.py --debug
 ```
 
 Guarda las respuestas crudas en `debug/` para poder ajustar el parser.
-
-
-
