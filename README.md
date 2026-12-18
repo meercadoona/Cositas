@@ -29,3 +29,6 @@ GEOGUESSR_NCFA=tu_cookie python tracker/fetch.py --debug
 ```
 
 Guarda las respuestas crudas en `debug/` para poder ajustar el parser.
+
+
+
