@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoGuessr · Rub vs Zai</title>
+<style>
+  :root{--bg:#0f1720;--card:#17212c;--line:#253241;--txt:#e6edf3;--mut:#8b9bab;--a:#4cc38a;--b:#f2a541;--tie:#8b9bab}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:900px;margin:0 auto;padding:20px 14px 40px}
+  h1{font-size:20px;margin:0 0 2px}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:28px 0 10px}
+  .mut{color:var(--mut);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .score{display:flex;align-items:center;justify-content:center;gap:22px;text-align:center}
+  .score .n{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  .score .name{font-weight:600;margin-top:4px}
+  .A{color:var(--a)} .B{color:var(--b)} .T{color:var(--tie)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:10px}
+  .stats div b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .stats div span{font-size:12px;color:var(--mut)}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+  th{font-size:12px;color:var(--mut);font-weight:500}
+  td.r,th.r{text-align:right}
+  .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#ffffff14}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:12px;display:flex}
+  .bar i{display:block;height:100%}
+  .empty{color:var(--mut);font-size:14px;padding:6px 0}
+</style>
+</head>
+<body>
+<main id="app"><p class="mut">Cargando…</p></main>
+<script>
+const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const region=new Intl.DisplayNames(["es"],{type:"region"});
+const cname=c=>{try{return c?region.of(c):"?"}catch{return c}};
+const flag=c=>c&&c.length===2?String.fromCodePoint(...[...c.toUpperCase()].map(x=>127397+x.charCodeAt())):"";
+const fmt=n=>n==null||isNaN(n)?"–":Math.round(n).toLocaleString("es-ES");
+const pad=n=>String(n).padStart(2,"0");
+const ymd=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;           // m: 0-11
+const cutoff=(y,m)=>Math.min(29,new Date(Date.UTC(y,m+1,0)).getUTCDate()); // 29, o 28 en febrero no bisiesto
+function seasonStart(iso){
+  const [y,m1,d]=iso.split("-").map(Number), m=m1-1;
+  if(d>=cutoff(y,m)) return ymd(y,m,cutoff(y,m));
+  const py=m===0?y-1:y, pm=m===0?11:m-1;
+  return ymd(py,pm,cutoff(py,pm));
+}
+function seasonInfo(start){
+  const [y,m1]=start.split("-").map(Number), m=m1-1;
+  const ny=m===11?y+1:y, nm=(m+1)%12;
+  const next=ymd(ny,nm,cutoff(ny,nm));
+  const end=new Date(next+"T00:00:00Z"); end.setUTCDate(end.getUTCDate()-1);
+  return {start,next,end:end.toISOString().slice(0,10),label:`${MESES[m]}/${MESES[nm]} ${ny}`};
+}
+const todayMadrid=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid"}).format(new Date());
+const dmy=iso=>{const [y,m,d]=iso.split("-");return `${+d} ${MESES[m-1].slice(0,3).toLowerCase()}`};
+
+Promise.all([fetch("config.json").then(r=>r.json()),fetch("data.json?"+Date.now()).then(r=>r.json())])
+.then(([cfg,data])=>render(cfg,data)).catch(e=>{document.getElementById("app").innerHTML=`<p>Error cargando datos: ${e}</p>`});
+
+function render(cfg,data){
+  const [A,B]=cfg.players.map(p=>p.alias);
+  const cls={[A]:"A",[B]:"B"};
+  const days=data.days.filter(d=>d.players[A]&&d.players[B]).map(d=>{
+    const a=d.players[A].total,b=d.players[B].total;
+    return {...d,a,b,winner:a>b?A:b>a?B:null};
+  });
+
+  // ---- temporadas ----
+  const seasons={};
+  const S=s=>seasons[s]??={...seasonInfo(s),wins:{[A]:0,[B]:0},ties:0,days:[]};
+  if(cfg.seed){const s=S(seasonStart(cfg.seed.season_start));s.wins[A]+=cfg.seed.wins[A]||0;s.wins[B]+=cfg.seed.wins[B]||0;s.ties+=cfg.seed.ties||0;s.seeded=true}
+  for(const d of days){const s=S(seasonStart(d.date));s.days.push(d);d.winner?s.wins[d.winner]++:s.ties++}
+  const today=todayMadrid(), cur=S(seasonStart(today));
+  const daysLeft=Math.round((new Date(cur.next)-new Date(today))/864e5);
+  const past=Object.values(seasons).filter(s=>s.start<cur.start).sort((x,y)=>y.start.localeCompare(x.start));
+  const titles={[A]:0,[B]:0};
+  past.forEach(s=>{s.champ=s.wins[A]>s.wins[B]?A:s.wins[B]>s.wins[A]?B:null;if(s.champ)titles[s.champ]++});
+
+  // ---- estadísticas por jugador ----
+  function stats(p){
+    const totals=days.map(d=>d.players[p].total);
+    const rounds=days.flatMap(d=>d.players[p].rounds||[]);
+    const byC={};
+    rounds.forEach(r=>{if(!r.country)return;(byC[r.country]??={n:0,sum:0,hit:0}).n++;byC[r.country].sum+=r.score||0;if(r.guess_country===r.country)byC[r.country].hit++});
+    const list=Object.entries(byC).map(([c,v])=>({c,n:v.n,avg:v.sum/v.n,hit:v.hit/v.n}));
+    const minN=list.some(x=>x.n>=3)?3:list.some(x=>x.n>=2)?2:1;
+    const elig=list.filter(x=>x.n>=minN);
+    let streak=0;for(let i=days.length-1;i>=0&&days[i].winner===p;i--)streak++;
+    let best=0,run=0;days.forEach(d=>{run=d.winner===p?run+1:0;best=Math.max(best,run)});
+    const withC=rounds.filter(r=>r.country&&r.guess_country);
+    return {
+      n:totals.length,
+      avg:totals.reduce((a,b)=>a+b,0)/(totals.length||1),
+      best:Math.max(0,...totals),
+      perfect:rounds.filter(r=>r.score===5000).length,
+      dist:rounds.length?rounds.map(r=>r.dist_m).sort((a,b)=>a-b)[Math.floor(rounds.length/2)]/1000:null,
+      hit:withC.length?withC.filter(r=>r.guess_country===r.country).length/withC.length*100:null,
+      wins:days.filter(d=>d.winner===p).length,
+      streak,bestStreak:best,
+      top:[...elig].sort((x,y)=>y.avg-x.avg).slice(0,5),
+      worst:[...elig].sort((x,y)=>x.avg-y.avg).slice(0,5),
+      minN
+    };
+  }
+  const st={[A]:stats(A),[B]:stats(B)};
+  const diff=days.length?days.reduce((s,d)=>s+(d.a-d.b),0)/days.length:0;
+
+  const ctable=(rows,p)=>rows.length?`<table><tr><th>País</th><th class="r">Rondas</th><th class="r">Media</th></tr>${rows.map(r=>`<tr><td>${flag(r.c)} ${cname(r.c)}</td><td class="r">${r.n}</td><td class="r ${cls[p]}">${fmt(r.avg)}</td></tr>`).join("")}</table>`:`<div class="empty">Aún sin datos.</div>`;
+  const tot=cur.wins[A]+cur.wins[B]+cur.ties||1;
+
+  document.getElementById("app").innerHTML=`
+  <h1>GeoGuessr · <span class="A">${A}</span> vs <span class="B">${B}</span></h1>
+  <div class="mut">Actualizado: ${data.updated?new Date(data.updated).toLocaleString("es-ES",{timeZone:"Europe/Madrid"}):"–"}</div>
+
+  <h2>Temporada ${cur.label}</h2>
+  <div class="card">
+    <div class="score">
+      <div><div class="n A">${cur.wins[A]}</div><div class="name">${A}</div></div>
+      <div class="mut" style="font-size:28px">–</div>
+      <div><div class="n B">${cur.wins[B]}</div><div class="name">${B}</div></div>
+    </div>
+    <div class="bar"><i style="width:${cur.wins[A]/tot*100}%;background:var(--a)"></i><i style="width:${cur.ties/tot*100}%;background:var(--tie)"></i><i style="width:${cur.wins[B]/tot*100}%;background:var(--b)"></i></div>
+    <div class="mut" style="text-align:center;margin-top:8px">${dmy(cur.start)} → ${dmy(cur.end)} · ${cur.ties} empate${cur.ties===1?"":"s"} · quedan ${daysLeft} día${daysLeft===1?"":"s"}</div>
+  </div>
+
+  <h2>Últimos días</h2>
+  <div class="card">${days.length?`<table><tr><th>Día</th><th class="r">${A}</th><th class="r">${B}</th><th class="r">Ganador</th></tr>${days.slice(-10).reverse().map(d=>`<tr><td>${dmy(d.date)}</td><td class="r">${fmt(d.a)}</td><td class="r">${fmt(d.b)}</td><td class="r">${d.winner?`<span class="pill ${cls[d.winner]}">${d.winner}</span>`:`<span class="pill T">Empate</span>`}</td></tr>`).join("")}</table>`:`<div class="empty">Todavía no hay días registrados automáticamente.</div>`}</div>
+
+  <h2>Rendimiento</h2>
+  <div class="grid">${[A,B].map(p=>{const s=st[p];return `
+    <div class="card"><b class="${cls[p]}" style="font-size:17px">${p}</b>
+      <div class="stats">
+        <div><b>${fmt(s.avg)}</b><span>Puntuación media</span></div>
+        <div><b>${fmt(s.best)}</b><span>Mejor partida</span></div>
+        <div><b>${s.dist==null?"–":fmt(s.dist)+" km"}</b><span>Distancia mediana</span></div>
+        <div><b>${s.hit==null?"–":Math.round(s.hit)+"%"}</b><span>País acertado</span></div>
+        <div><b>${s.perfect}</b><span>Rondas de 5000</span></div>
+        <div><b>${s.streak} <small class="mut">(máx ${s.bestStreak})</small></b><span>Racha de victorias</span></div>
+        <div><b>${titles[p]}</b><span>Temporadas ganadas</span></div>
+        <div><b>${s.n}</b><span>Partidas registradas</span></div>
+      </div></div>`}).join("")}</div>
+  <div class="mut" style="margin-top:8px">Diferencia media por partida: ${diff>0?`<b class="A">${A} +${fmt(diff)}</b>`:diff<0?`<b class="B">${B} +${fmt(-diff)}</b>`:"0"}</div>
+
+  ${[A,B].map(p=>`
+  <h2>${p}: mejores países</h2><div class="card">${ctable(st[p].top,p)}</div>
+  <h2>${p}: peores países</h2><div class="card">${ctable(st[p].worst,p)}</div>
+  <div class="mut" style="margin-top:6px">Mínimo ${st[p].minN} ronda${st[p].minN>1?"s":""} por país.</div>`).join("")}
+
+  <h2>Historial de temporadas</h2>
+  <div class="card">${past.length?`<table><tr><th>Temporada</th><th class="r">${A}</th><th class="r">${B}</th><th class="r">Campeón</th></tr>${past.map(s=>`<tr><td>${s.label}</td><td class="r">${s.wins[A]}</td><td class="r">${s.wins[B]}</td><td class="r">${s.champ?`<span class="pill ${cls[s.champ]}">${s.champ}</span>`:`<span class="pill T">Empate</span>`}</td></tr>`).join("")}</table>`:`<div class="empty">La primera temporada termina el ${dmy(cur.end)}.</div>`}</div>
+  `;
+}
+</script>
+</body>
+</html>

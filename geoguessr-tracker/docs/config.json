@@ -1,0 +1,11 @@
+{
+  "players": [
+    { "alias": "Rub", "nick": "NICK_DE_RUB_EN_GEOGUESSR" },
+    { "alias": "Zai", "nick": "NICK_DE_ZAI_EN_GEOGUESSR" }
+  ],
+  "seed": {
+    "season_start": "2026-11-29",
+    "wins": { "Rub": 10, "Zai": 8 },
+    "ties": 0
+  }
+}
