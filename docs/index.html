@@ -54,7 +54,9 @@
   .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
   svg text{fill:var(--mut);font-size:19px}
   .more{margin-top:8px;width:100%}
-  .leaflet-container{font:inherit}
+  .leaflet-container{font:inherit;background:#0b1118}
+  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+  img.flag{width:20px;height:14px;object-fit:cover;border-radius:2px;vertical-align:-2px;margin-right:2px}
 </style>
 </head>
 <body>
@@ -68,7 +70,8 @@
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const region=new Intl.DisplayNames(["es"],{type:"region"});
 const cname=c=>{try{return c?region.of(c):"?"}catch{return c||"?"}};
-const flag=c=>c&&c.length===2?String.fromCodePoint(...[...c.toUpperCase()].map(x=>127397+x.charCodeAt())):"🏳️";
+// Windows no dibuja emojis de bandera: usamos imágenes de flagcdn.com
+const flag=c=>c&&/^[A-Za-z]{2}$/.test(c)?`<img class="flag" src="https://flagcdn.com/w40/${c.toLowerCase()}.png" alt="${c.toUpperCase()}" loading="lazy">`:"";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n==null||isNaN(n)?"–":Math.round(n).toLocaleString("es-ES");
 const km=m=>m==null?"–":m<1000?`${Math.round(m)} m`:m<10000?`${(m/1000).toLocaleString("es-ES",{maximumFractionDigits:1})} km`:`${fmt(m/1000)} km`;
@@ -205,7 +208,7 @@ function drawMap(ra,rb){
   if(typeof L==="undefined"){document.getElementById("map").innerHTML='<div class="empty" style="padding:12px">No se pudo cargar el mapa.</div>';return}
   if(map){map.remove();map=null}
   map=L.map("map",{worldCopyJump:true,attributionControl:true});
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{attribution:'© OpenStreetMap © CARTO',maxZoom:18}).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:18}).addTo(map);
   const pts=[];
   ra.forEach((r,i)=>{const loc=r.lat!=null?r:rb[i];if(!loc||loc.lat==null)return;const real=[loc.lat,loc.lng];pts.push(real);
     [[r,"#4cc38a",A],[rb[i],"#f2a541",B]].forEach(([g,col,p])=>{if(!g||g.glat==null)return;const gp=[g.glat,g.glng];pts.push(gp);
