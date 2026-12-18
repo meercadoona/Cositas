@@ -23,6 +23,7 @@ jobs:
         env:
           GEOGUESSR_NCFA: ${{ secrets.GEOGUESSR_NCFA }}
           GEOGUESSR_NICKS: ${{ secrets.GEOGUESSR_NICKS }}
+          GEOGUESSR_NCFA_2: ${{ secrets.GEOGUESSR_NCFA_2 }}
       - name: Guardar datos
         run: |
           git config user.name "geoguessr-bot"
