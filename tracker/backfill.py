@@ -11,7 +11,7 @@ import json
 import sys
 import time
 
-from common import (CONFIG, get_raw, highscores, load_data, nick_map, parse_game,
+from common import (CONFIG, amount, get_raw, highscores, load_data, nick_map, parse_game,
                     players_from_highscores, save_data, session)
 
 PAUSE = 0.5
@@ -69,7 +69,7 @@ def is_daily(d):
 
 def read_feed(s, path, since, nicks, label):
     """Devuelve {día: {"challenges": {tok: daily}, "games": {alias: [(gameToken, daily, challengeToken)]}}}."""
-    out = collections.defaultdict(lambda: {"challenges": {}, "games": collections.defaultdict(list)})
+    out = collections.defaultdict(lambda: {"challenges": {}, "games": collections.defaultdict(list), "points": {}})
     pag, pages, shown = None, 0, False
     while pages < 400:
         params = {"count": 26}
@@ -96,6 +96,8 @@ def read_feed(s, path, since, nicks, label):
             alias = nicks.get((nick or "").lower())
             if gt and alias:
                 out[day]["games"][alias].append((gt, is_daily(d), ct))
+            if alias and d.get("isDailyChallenge") and amount(d.get("points")) is not None:
+                out[day]["points"][alias] = amount(d.get("points"))
         pag = j.get("paginationToken") if isinstance(j, dict) else None
         if not pag or oldest < since:
             break
@@ -167,6 +169,8 @@ def main():
         feed[day]["challenges"].update({k: v or feed[day]["challenges"].get(k, False) for k, v in inf["challenges"].items()})
         for a, lst in inf["games"].items():
             feed[day]["games"][a].extend(lst)
+        for a, pts in inf["points"].items():
+            feed[day]["points"].setdefault(a, pts)
 
     todo = sorted(d for d in set(feed) | set(listed) if d not in complete)
     print(f"Días por intentar: {len(todo)} (ya completos: {len(complete)})")
@@ -189,6 +193,10 @@ def main():
             g = try_games(s, info, set(toks), expected)
             if len(g) > len(players):
                 players, chosen, conf = g, None, any(x[1] for v in info["games"].values() for x in v)
+        if set(players) != expected and set(info["points"]) == expected:
+            # último recurso: solo el total de cada uno, sacado del feed (sin rondas)
+            players, chosen, conf = {a: {"total": v, "rounds": []} for a, v in info["points"].items()}, None, True
+            STATS["solo puntuación total (feed)"] += 1
         if not players:
             miss.append(day)
             continue
