@@ -99,7 +99,15 @@ def parse_game(game):
 
 def main():
     cfg = json.loads(CONFIG.read_text())
-    by_nick = {p["nick"].lower(): p["alias"] for p in cfg["players"]}
+    # Nicks desde el secret GEOGUESSR_NICKS ("R=nick1,Z=nick2") para no publicarlos en el repo
+    env = os.environ.get("GEOGUESSR_NICKS", "")
+    pairs = [x.split("=", 1) for x in env.split(",") if "=" in x]
+    if pairs:
+        by_nick = {nick.strip().lower(): alias.strip() for alias, nick in pairs}
+    else:
+        by_nick = {p["nick"].lower(): p["alias"] for p in cfg["players"] if p.get("nick")}
+    if not by_nick:
+        sys.exit("Falta el secret GEOGUESSR_NICKS (formato: R=nick1,Z=nick2).")
     s = session()
 
     today = get(s, "/v3/challenges/daily-challenges/today")
@@ -126,8 +134,8 @@ def main():
     data = json.loads(DATA.read_text()) if DATA.exists() else {"days": []}
     days = {d["date"]: d for d in data["days"]}
     if not players:
-        print(f"{date}: ningún jugador configurado ha terminado aún el reto "
-              f"(nicks vistos: {[pick(i, 'playerName') or pick(i.get('game', {}).get('player', {}), 'nick') for i in items]}).")
+        # sin imprimir nicks: los logs de Actions de un repo público son públicos
+        print(f"{date}: ningún jugador configurado ha terminado aún el reto ({len(items)} resultados de amigos).")
     else:
         prev = days.get(date, {}).get("players", {})
         days[date] = {"date": date, "token": token, "players": {**prev, **players}}
