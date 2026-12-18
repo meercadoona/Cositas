@@ -73,7 +73,8 @@ function render(cfg,data){
   const seasons={};
   const S=s=>seasons[s]??={...seasonInfo(s),wins:{[A]:0,[B]:0},ties:0,days:[]};
   if(cfg.seed){const s=S(seasonStart(cfg.seed.season_start));s.wins[A]+=cfg.seed.wins[A]||0;s.wins[B]+=cfg.seed.wins[B]||0;s.ties+=cfg.seed.ties||0;s.seeded=true}
-  for(const d of days){const s=S(seasonStart(d.date));s.days.push(d);d.winner?s.wins[d.winner]++:s.ties++}
+  const until=cfg.seed?.until||"";
+  for(const d of days){if(d.date<=until)continue;const s=S(seasonStart(d.date));s.days.push(d);d.winner?s.wins[d.winner]++:s.ties++}
   const today=todayMadrid(), cur=S(seasonStart(today));
   const daysLeft=Math.round((new Date(cur.next)-new Date(today))/864e5);
   const past=Object.values(seasons).filter(s=>s.start<cur.start).sort((x,y)=>y.start.localeCompare(x.start));

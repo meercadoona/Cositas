@@ -1,11 +1,12 @@
 {
   "players": [
-    { "alias": "R", "nick": "TetasAlocadas69" },
-    { "alias": "Z", "nick": "mercadoona" }
+    { "alias": "R" },
+    { "alias": "Z" }
   ],
   "seed": {
     "season_start": "2026-11-29",
-    "wins": { "R": 10, "Z": 8 },
+    "until": "2026-12-18",
+    "wins": { "R": 10, "Z": 9 },
     "ties": 0
   }
 }
