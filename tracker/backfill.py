@@ -6,6 +6,7 @@ Por defecto solo intenta los días que aún no están completos en data.json (--
 Los logs solo muestran fechas, recuentos, códigos HTTP y nombres de campos (nunca nicks ni valores).
 """
 import collections
+import os
 import datetime as dt
 import json
 import sys
@@ -164,8 +165,11 @@ def main():
 
     listed = daily_list(s, since)
     feed = read_feed(s, "/v4/feed/private", since, nicks, "feed propio")
-    ffeed = read_feed(s, "/v4/feed/friends", since, nicks, "feed amigos")
-    for day, inf in ffeed.items():
+    sources = [read_feed(s, "/v4/feed/friends", since, nicks, "feed amigos")]
+    extra = os.environ.get("GEOGUESSR_NCFA_2")
+    if extra:  # cookie de la otra cuenta (temporal): su feed propio tiene todo su historial
+        sources.append(read_feed(session(extra), "/v4/feed/private", since, nicks, "feed de la otra cuenta"))
+    for day, inf in ((d, i) for src in sources for d, i in src.items()):
         feed[day]["challenges"].update({k: v or feed[day]["challenges"].get(k, False) for k, v in inf["challenges"].items()})
         for a, lst in inf["games"].items():
             feed[day]["games"][a].extend(lst)
