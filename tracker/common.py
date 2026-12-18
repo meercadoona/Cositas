@@ -143,3 +143,17 @@ def save_data(data, days: dict):
     data["days"] = sorted(days.values(), key=lambda d: d["date"])
     data["updated"] = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     DATA.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+
+
+def get_raw(s, path, **params):
+    """(status, json|None) sin cortar la ejecución: para probar endpoints."""
+    try:
+        r = s.get(f"{API}{path}", params=params, timeout=30)
+    except requests.RequestException:
+        return "err", None
+    if not r.ok:
+        return r.status_code, None
+    try:
+        return r.status_code, r.json()
+    except ValueError:
+        return "nojson", None
