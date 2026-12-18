@@ -1,1 +1,91 @@
-{"days": []}
+{
+ "days": [
+  {
+   "date": "2026-12-18",
+   "token": "NV4yyyo8LsnXpCsh",
+   "players": {
+    "Z": {
+     "total": 18245,
+     "rounds": [
+      {
+       "score": 4600,
+       "dist_m": 124300,
+       "time_s": 180,
+       "country": "GH",
+       "guess_country": "GH"
+      },
+      {
+       "score": 4936,
+       "dist_m": 19315,
+       "time_s": 180,
+       "country": "IT",
+       "guess_country": "IT"
+      },
+      {
+       "score": 4964,
+       "dist_m": 10715,
+       "time_s": 180,
+       "country": "DO",
+       "guess_country": "DO"
+      },
+      {
+       "score": 833,
+       "dist_m": 2672669,
+       "time_s": 180,
+       "country": "LK",
+       "guess_country": "KH"
+      },
+      {
+       "score": 2912,
+       "dist_m": 806470,
+       "time_s": 180,
+       "country": "JP",
+       "guess_country": "JP"
+      }
+     ]
+    },
+    "R": {
+     "total": 13719,
+     "rounds": [
+      {
+       "score": 4081,
+       "dist_m": 302993,
+       "time_s": 180,
+       "country": "GH",
+       "guess_country": "GH"
+      },
+      {
+       "score": 4963,
+       "dist_m": 11105,
+       "time_s": 180,
+       "country": "IT",
+       "guess_country": "IT"
+      },
+      {
+       "score": 766,
+       "dist_m": 2799239,
+       "time_s": 180,
+       "country": "DO",
+       "guess_country": "MX"
+      },
+      {
+       "score": 1042,
+       "dist_m": 2339360,
+       "time_s": 162,
+       "country": "LK",
+       "guess_country": "TH"
+      },
+      {
+       "score": 2867,
+       "dist_m": 829848,
+       "time_s": 56,
+       "country": "JP",
+       "guess_country": "JP"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "updated": "2026-12-18T13:48:46Z"
+}
